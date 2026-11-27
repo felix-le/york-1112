@@ -1,6 +1,6 @@
-# ENG 1112 Project 3 Pipeline, Felix Le, 222688261
-# Write the six functions marked "replace", then the three numbered steps in the loop at the bottom.
-# Test with the replay file sample_readings.csv first, then with the Arduino.
+# ENG 1112 Project 3 Pipeline
+# Felix Le, 222688261
+# Write the six "replace" functions and the three loop steps.
 
 import math
 import os
@@ -18,13 +18,11 @@ AWAY_ANGLE = 150      # servo angle that swings the arm away
 
 
 def calibration(echo_time_1, echo_time_2):
+    # In: 2 echo times (microseconds). Out: a (cm/microsecond), b (cm).
     matrix = [[echo_time_1, 1, DISTANCE_1],[echo_time_2, 1, DISTANCE_2]]
 
     sol = solve(2, matrix)
 
-    # Two echo times in microseconds go in. Build the augmented matrix of the 2 by 2 system
-    # a * t + b = d  through the two reference points, solve it with solve(), and return
-    # a (in cm per microsecond) and b (in cm).
     if sol is None:
         raise ValueError("Calibration echo times must be distinct")
     a = sol[0]
@@ -33,13 +31,12 @@ def calibration(echo_time_1, echo_time_2):
 
 
 def distance(echo_time, a, b):
-    # The calibration line: an echo time in microseconds goes in, a distance in cm comes out.
+    # In: echo time (microseconds), a (cm/microsecond), b (cm). Out: distance (cm).
     return a * echo_time + b
 
 
 def rotation(angle_in_degrees):
-    # An angle in degrees goes in. Returns the 2 by 2 rotation matrix [[cos, -sin], [sin, cos]]
-    # as a list of two lists. Its entries have no units.
+    # In: angle (degrees). Out: unitless 2-by-2 rotation matrix.
     angle_in_radians = math.radians(angle_in_degrees)
     c = math.cos(angle_in_radians)
     s = math.sin(angle_in_radians)
@@ -47,8 +44,7 @@ def rotation(angle_in_degrees):
 # print(rotation(0))
 
 def dot_product(vector_1, vector_2):
-    # Two vectors of equal size go in, one number comes out: the sum of the products of the
-    # matching entries. Write it with a loop, so that it works for vectors of any size.
+    # In: 2 equal-size number lists. Out: one number (same units squared).
     total = 0.0
     for index in range(len(vector_1)):
         total += vector_1[index] * vector_2[index]
@@ -58,9 +54,7 @@ def dot_product(vector_1, vector_2):
 
 
 def apply(matrix, vector):
-    # A matrix times a vector of compatible size: every row of the matrix has as many entries
-    # as the vector. Returns a list with one number for each row, the dot product of that row
-    # with the vector.
+    # In: unitless matrix and compatible vector. Out: vector (same units as input).
     result = []
     for row in matrix:
         result.append(dot_product(row, vector))
@@ -68,20 +62,19 @@ def apply(matrix, vector):
 
 
 def sensor_to_bench(echo_time, a, b, rotation_matrix):
-    # Compose: echo time in microseconds -> distance r in cm -> the vector [r, 0] in the sensor
-    # frame -> bench frame. Returns the list [x, y], in cm.
+    # In: echo time (microseconds), calibration, rotation matrix. Out: [x, y] (cm).
     r = distance(echo_time, a, b)
     sensor_vector = [r, 0.0]
     return apply(rotation_matrix, sensor_vector)
 
 
 def threshold_from_knob(knob):
-    # The knob reading, 0 to 1023, becomes a threshold from 5 cm to 50 cm.
+    # In: knob reading (0-1023). Out: distance threshold (cm).
     return 5.0 + 45.0 * knob / 1023.0
 
 
 def read_line(source, replay) -> str:
-    # The next line of readings as text, or "" when there are no more.
+    # In: input source and replay flag. Out: next line of text, or "".
     if replay:
         line = source.readline()
     else:
@@ -92,7 +85,7 @@ def read_line(source, replay) -> str:
 
 
 def send(source, replay, command):
-    # Send one command to the Arduino. In replay mode, print it instead.
+    # In: source, replay flag, command text. Out: none.
     if replay:
         print("  ->", command)
     else:
@@ -132,6 +125,7 @@ while line != "":
             print(position)
 
             threshold = threshold_from_knob(knob)
+            # Move away below threshold; return only after threshold + 3 cm.
             if not near and position[0] < threshold:
                 near = True
                 send(source, replay, "l1")
